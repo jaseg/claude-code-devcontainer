@@ -135,3 +135,10 @@ RUN echo 'source ~/.zshrc.custom' >> /home/vscode/.zshrc
 
 # Copy post_install script
 COPY --chown=vscode:vscode post_install.py /opt/post_install.py
+
+# Per-start setup (SolidCraft MCP registration) that also runs under a plain docker/podman run,
+# where devcontainer's postCreateCommand doesn't
+COPY --chmod=755 setup-solidcraft-mcp.sh /usr/local/bin/setup-solidcraft-mcp
+COPY --chmod=755 entrypoint.sh /usr/local/bin/devcontainer-entrypoint
+ENTRYPOINT ["/usr/local/bin/devcontainer-entrypoint"]
+CMD ["/bin/bash"]

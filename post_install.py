@@ -12,7 +12,6 @@ Runs on container creation to set up:
 import contextlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -123,58 +122,17 @@ def setup_claude_settings():
 def setup_solidcraft_mcp():
     """Register the SolidCraft MCP server with Claude Code (user scope).
 
-    Adds a `solidcraft` entry to `mcpServers` in `.claude.json` unless one is
-    already there, so an entry the user edited is left alone. The server may
-    read and write files under /workspace; without --allow-path it can only
-    reach its own scratch and recovery folders.
-
-    `solidcraft-cli mcp setup` isn't used because it writes `~/.claude.json`,
-    while with `CLAUDE_CONFIG_DIR` set Claude Code reads the file from there.
+    The image entrypoint does this on every container start; running it here
+    too covers a devcontainer started without the image's entrypoint. See
+    setup-solidcraft-mcp.sh for what it writes.
     """
-    solidcraft_cli = shutil.which("solidcraft-cli")
-    if not solidcraft_cli:
+    try:
+        subprocess.run(["/usr/local/bin/setup-solidcraft-mcp"], check=False)
+    except OSError as e:
         print(
-            "[post_install] solidcraft-cli not found, skipping SolidCraft MCP setup",
+            f"[post_install] Warning: could not run setup-solidcraft-mcp ({e})",
             file=sys.stderr,
         )
-        return
-
-    claude_json_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home()))
-    claude_json = claude_json_dir / ".claude.json"
-
-    config: dict = {}
-    if claude_json.exists():
-        try:
-            config = json.loads(claude_json.read_text())
-        except json.JSONDecodeError as e:
-            print(
-                f"[post_install] Warning: {claude_json} has invalid JSON ({e}), "
-                "skipping SolidCraft MCP setup",
-                file=sys.stderr,
-            )
-            return
-
-    servers = config.setdefault("mcpServers", {})
-    if "solidcraft" in servers:
-        print(
-            "[post_install] SolidCraft MCP server already configured, skipping",
-            file=sys.stderr,
-        )
-        return
-
-    servers["solidcraft"] = {
-        "type": "stdio",
-        "command": solidcraft_cli,
-        "args": ["mcp", "--allow-path", "/workspace"],
-        "env": {},
-    }
-
-    claude_json_dir.mkdir(parents=True, exist_ok=True)
-    claude_json.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-    print(
-        f"[post_install] SolidCraft MCP server configured: {claude_json}",
-        file=sys.stderr,
-    )
 
 
 def setup_tmux_config():
