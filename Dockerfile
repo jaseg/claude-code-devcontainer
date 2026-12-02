@@ -56,6 +56,26 @@ RUN ARCH=$(dpkg --print-architecture) && \
   esac && \
   curl -fsSL "https://github.com/junegunn/fzf/releases/download/v${FZF_VERSION}/fzf-${FZF_VERSION}-${FZF_ARCH}.tar.gz" | tar -xz -C /usr/local/bin
 
+# Install solidcraft-cli (headless SolidCraft CAD command runner and MCP server) from the
+# CLI-only release tarball, checked against the release's SHA256SUMS.txt
+# renovate: datasource=github-releases depName=tangency-labs/solidcraft
+ARG SOLIDCRAFT_VERSION=0.54.0
+RUN ARCH=$(dpkg --print-architecture) && \
+  case "${ARCH}" in \
+    amd64) SC_ARCH="x86_64" ;; \
+    arm64) SC_ARCH="aarch64" ;; \
+    *) echo "Unsupported architecture: ${ARCH}" && exit 1 ;; \
+  esac && \
+  SC_NAME="solidcraft-cli-${SOLIDCRAFT_VERSION}-linux-${SC_ARCH}" && \
+  SC_URL="https://github.com/tangency-labs/solidcraft/releases/download/v${SOLIDCRAFT_VERSION}" && \
+  SC_TMP=$(mktemp -d) && \
+  curl -fsSL "${SC_URL}/${SC_NAME}.tar.gz" -o "${SC_TMP}/${SC_NAME}.tar.gz" && \
+  curl -fsSL "${SC_URL}/SHA256SUMS.txt" -o "${SC_TMP}/SHA256SUMS.txt" && \
+  (cd "${SC_TMP}" && grep -E "^[0-9a-f]{64}  ${SC_NAME}\.tar\.gz$" SHA256SUMS.txt | sha256sum -c -) && \
+  tar -xzf "${SC_TMP}/${SC_NAME}.tar.gz" -C "${SC_TMP}" && \
+  install -m 755 "${SC_TMP}/${SC_NAME}/solidcraft-cli" /usr/local/bin/solidcraft-cli && \
+  rm -rf "${SC_TMP}"
+
 # Create directories and set ownership (combined for fewer layers)
 RUN mkdir -p /commandhistory /workspace /home/vscode/.claude /opt && \
   touch /commandhistory/.bash_history && \
